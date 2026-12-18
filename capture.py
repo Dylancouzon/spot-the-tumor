@@ -50,7 +50,9 @@ with sync_playwright() as p:
     time0 = frame.evaluate("performance.now()")
     page.wait_for_timeout(1050)
     # A demonstrative miss followed by a hit on the second slide.
-    for i, (x, y) in enumerate([(0.65, 0.35), (0.6813, 0.201)]):
+    for i, (x, y) in enumerate(
+        [(0.65, 0.35), (0.6813, 0.201), (0.50, 0.49), (0.4, 0.5)]
+    ):
         box = frame.locator("#slide").bounding_box()
         xx = box["x"] + x * box["width"]
         yy = box["y"] + y * box["height"]
@@ -60,21 +62,25 @@ with sync_playwright() as p:
         page.mouse.click(xx, yy)
         frame.wait_for_selector("aside.revealed")
         print(frame.inner_text("#copy"), flush=True)
-        if i == 0:
+        if i < 3:
             frame.wait_for_function(
-                "document.querySelector('#stamp').textContent.includes('02') && document.querySelector('#hint').textContent.startsWith('Tap')"
+                f"document.querySelector('#stamp').textContent.includes('0{i + 2}') && document.querySelector('#hint').textContent.startsWith('Tap')"
             )
-            page.wait_for_timeout(750)
-        else:
-            page.wait_for_timeout(1200)
-    frame.evaluate(
-        "document.querySelector('#stats').scrollIntoView({behavior:'smooth'})"
+            page.wait_for_timeout(300)
+    frame.wait_for_function(
+        "Math.abs(document.querySelector('#stats').getBoundingClientRect().top)<3"
     )
-    page.wait_for_timeout(2600)
-    frame.evaluate('document.querySelector("[data-outcome=fn]").click()')
-    page.wait_for_timeout(2900)
-    frame.evaluate("document.querySelector('[data-panel=sampling]').click()")
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(3500)
+    frame.evaluate(
+        "document.querySelector('#review').scrollIntoView({behavior:'smooth'})"
+    )
+    page.wait_for_timeout(2300)
+    frame.evaluate("document.querySelector('#nextPatch').click()")
+    page.wait_for_timeout(1700)
+    frame.evaluate(
+        "document.querySelector('#sampling').scrollIntoView({behavior:'smooth'})"
+    )
+    page.wait_for_timeout(1600)
     frame.evaluate("""async()=>{
       const slider=document.querySelector('#budget');
       for(let i=7;i<=24;i++){

@@ -18,6 +18,8 @@ css = (src / "style.css").read_text()
 html = html.replace(
     '"qdrant.svg"', '"' + uri(src / "qdrant.svg", "image/svg+xml") + '"'
 )
+for logo in ("github.svg","huggingface.svg"):
+    html=html.replace('"'+logo+'"','"'+uri(src/logo,'image/svg+xml')+'"')
 css = css.replace("mona.woff2", uri(src / "mona.woff2", "font/woff2"))
 html = html.replace(
     '<link rel="stylesheet" href="style.css" />', "<style>" + css + "</style>"
@@ -25,7 +27,7 @@ html = html.replace(
 bundle = dict(
     **{
         name: json.loads((src / f"fields/{name}.json").read_text())
-        for name in ("hires", "evidence", "patch")
+        for name in ("hires", "evidence", "patch", "comparison")
     },
     audit=json.loads((src / "fields/audit.json").read_text()),
     baseline=json.loads((src / "fields/baseline.json").read_text()),
@@ -60,11 +62,17 @@ origin = (
 card = Path("spot-the-tumor.jpg")
 meta = f"""
     <meta property="og:title" content="Spot the tumor · You vs. Qbot" />
-    <meta property="og:description" content="One pin each. Four real slides. Can you beat Qbot?" />
+    <meta property="og:description" content="Four pathology slides. Can you beat Qbot? Explore the results from EmbeddingGemma Biomed and Qdrant." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image" content="{escape(origin + "/" + card.name)}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:image" content="{escape(origin + "/" + card.name)}" />
     <meta property="og:image:alt" content="Qbot waves beside a lymph node slide in Spot the tumor." />
 """
+if origin:
+    meta += f'<link rel="canonical" href="{escape(origin)}/" /><meta property="og:url" content="{escape(origin)}/" />'
 with TemporaryDirectory() as tmp:
     root = Path(tmp) / "web"
     shutil.copytree(src, root)

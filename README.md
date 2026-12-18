@@ -1,8 +1,10 @@
 # Spot the tumor
 
+**[Play the live demo](https://spot-the-tumor.vercel.app/)** · [Explore the research results](https://spot-the-tumor.vercel.app/#stats)
+
 [EmbeddingGemma Biomed](https://huggingface.co/google/embeddinggemma-biomed) and [Qdrant](https://github.com/qdrant/qdrant) classified **1,879 of 2,048 tissue patches correctly** using a vote among the 11 closest training examples. Finding a tumor somewhere on a slide was harder. Play four rounds against Qbot, then inspect predictions, missed tissue, and false alarms.
 
-![Spot the tumor challenge on a lymph node slide](spot-the-tumor.jpg)
+[![Play Spot the tumor on a lymph node slide](spot-the-tumor.jpg)](https://spot-the-tumor.vercel.app/)
 
 ## Play locally
 
@@ -14,7 +16,7 @@ cd spot-the-tumor
 python3 -m http.server 7855 --bind 127.0.0.1 --directory hunt
 ```
 
-Open [the game](http://127.0.0.1:7855). Tap the tumor to submit a guess. The game scores both pins against the CAMELYON17 outline and advances after 1.65 seconds. Pause to inspect a result. Select the accuracy ring to review the experiments. Run `python3 package_game.py` to generate a standalone HTML file in game-dist and a static ZIP. Neither command requires model access or Qdrant.
+Open [the game](http://127.0.0.1:7855). Tap the tumor to submit a guess. The game scores both pins against the CAMELYON17 outline and advances after 1.65 seconds. Pause to inspect a result. After round four, the page scrolls to the research figures. Select the accuracy ring to jump there anytime. Run `python3 package_game.py` to generate a standalone HTML file in game-dist and a static ZIP. Neither command requires model access or Qdrant.
 
 ## Three different questions
 
@@ -26,9 +28,11 @@ These exploratory experiments use public training or benchmark data. [Google lis
 
 ## Patch experiment
 
-We used a deterministic balanced sample (seed 20261218, first Parquet shard per split, [dataset revision](https://huggingface.co/datasets/1aurent/PatchCamelyon/tree/e4bd149e7a868a9d811fdd9f9a9fb78c05c104ab)). The full PCam training split has 262,144 patches. Our sample has 4,096 training, 1,024 validation, and 2,048 test patches. We checked for identical image bytes across splits and matched hashes of the sampled images, labels, and row indices across machines. This does not rule out visually similar or related samples. The first displayed example for each outcome is the first in row order. Scores describe this sample only.
+We used a deterministic balanced sample (seed 20261218, first Parquet shard per split, [dataset revision](https://huggingface.co/datasets/1aurent/PatchCamelyon/tree/e4bd149e7a868a9d811fdd9f9a9fb78c05c104ab)). The full PCam training split has 262,144 patches. Our sample has 4,096 training, 1,024 validation, and 2,048 test patches. We checked for identical image bytes across splits and matched hashes of the sampled images, labels, and row indices across machines. This does not rule out visually similar or related samples. The viewer shows all 47 disagreements in dataset row order, with the 11 training neighbors for each query. Scores describe this sample only.
 
 The frozen [Google model](https://huggingface.co/google/embeddinggemma-biomed) at revision a25d1dc4e8aa30d1c18f0dec5562e8fdeb08ef56 ran on Apple M5 Ultra with MPS, half precision, 280 soft-token budget, and normalized 768-dimensional embeddings. No label was passed to the encoder. We chose k by validation balanced accuracy over 1, 3, 5, 7, 11, 15, 21, and 31. Qdrant searched only training vectors, using exact cosine similarity. A strict majority votes positive. The comparator uses training-only standardization and logistic regression, with alpha selected on validation from 1, 10, 100, 1000, and 10000. We used the validation-selected models without refitting. The test classes each have 1,024 patches, so accuracy equals balanced accuracy. Qdrant yielded 880 true positives, 999 true negatives, 25 false alarms, and 144 misses. The approximate sampling context for the included exact binomial intervals is independent patch trials. They do not account for source-slide clustering. Google's reported 90.89% linear probe result uses a separate evaluation. Comparing the numbers cannot establish a win over Google.
+
+The five-method comparison includes a single nearest neighbor, nearest cosine class mean, and a logistic regression on 16 intensity bins per RGB channel. All five models used the same splits. We resampled test patches 5,000 times within label, using identical draws across methods and fixed predictions. The 11-neighbor vote correctly classified 24 of the 47 disagreements and the linear probe correctly classified 23. The paired difference was +0.05 percentage points (95% percentile interval −0.63 to +0.68). These intervals omit training uncertainty and correlation among patches from the same slide.
 
 ## Whole-slide experiment
 
@@ -79,10 +83,11 @@ python pcam.py download
 python pcam.py
 python probe.py
 python patch_check.py
+python compare.py
 python package_game.py
 uvicorn game_server:app --port 7855 --no-access-log
 ```
 
-Use Chrome and python playtest.py to test the server, standalone file, and static site. The development server retains /pick for checking the live grouped query. The interface reads verified picks from fields/picks.json. Only game-web is intended for static hosting. Provide a public origin to package_game.py to generate absolute preview URLs. To record the vertical clip, install FFmpeg, run `playwright install ffmpeg`, and run `python capture.py` with the preview running. The video uses two scripted player guesses and real saved results.
+Use Chrome and python playtest.py to test the server, standalone file, and static site. The development server retains /pick for checking the live grouped query. The interface reads verified picks from fields/picks.json. Only game-web is intended for static hosting. Provide a public origin to package_game.py to generate absolute preview URLs. To record the vertical clip, install FFmpeg, run `playwright install ffmpeg`, and run `python capture.py` with the preview running. The video uses four scripted player guesses and real saved results.
 
-The research files in hunt/fields include patch.json (first-shard row IDs, scores, training neighbor IDs, and votes), audit.json (sample coordinates and outline geometry), hires.json, detection.json, baseline.json (out-of-fold predictions), evidence.json (ROC curves and intervals), and bench.json (game timings). Precomputed figures and labels are included so readers can inspect results without running the models.
+The research files in hunt/fields include patch.json (first-shard row IDs, scores, training neighbor IDs, and votes), comparison.json (five sets of predictions, paired intervals, and all disagreements), audit.json (sample coordinates and outline geometry), hires.json, detection.json, baseline.json (out-of-fold predictions), evidence.json (ROC curves and intervals), and bench.json (game timings). Precomputed figures and labels are included so readers can inspect results without running the models.

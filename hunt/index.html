@@ -18,14 +18,7 @@
     <main id="game">
       <header>
         <strong><img alt="" width="25" src="qdrant.svg" />Qdrant</strong
-        ><span>×</span
-        ><a
-          class="hf"
-          href="https://huggingface.co/google/embeddinggemma-biomed"
-          target="_blank"
-          rel="noopener"
-          title="View the model on Hugging Face"
-          >EmbeddingGemma Biomed ↗</a
+        ><span>×</span><span class="modelname">EmbeddingGemma Biomed</span
         ><button id="sound" aria-label="Mute sound" title="Mute sound">
           <svg
             width="19"
@@ -41,6 +34,24 @@
             <path class="off" d="M16 9l6 6m0-6l-6 6" />
           </svg></button
         ><button id="rules" aria-label="How to play"><b>?</b></button>
+        <a
+          class="brandlink gh"
+          href="https://github.com/Dylancouzon/spot-the-tumor"
+          target="_blank"
+          rel="noopener"
+          aria-label="GitHub repository"
+          title="GitHub"
+          ><img src="github.svg" alt=""
+        /></a>
+        <a
+          class="brandlink"
+          href="https://huggingface.co/google/embeddinggemma-biomed"
+          target="_blank"
+          rel="noopener"
+          aria-label="Hugging Face model"
+          title="Hugging Face"
+          ><img src="huggingface.svg" alt=""
+        /></a>
       </header>
       <a
         class="proof"
@@ -98,73 +109,88 @@
         </aside>
       </div>
       <footer>
-        <a
-          href="https://github.com/Dylancouzon/spot-the-tumor"
-          target="_blank"
-          rel="noopener"
-          >GitHub ↗</a
-        ><a
-          href="https://huggingface.co/google/embeddinggemma-biomed"
-          target="_blank"
-          rel="noopener"
-          >Hugging Face ↗</a
+        <a href="#stats">Study results ↓</a
         ><button id="restart" aria-label="Restart game">↻ Restart</button>
       </footer>
-      <section id="stats" aria-label="Research results">
+      <article id="stats" tabindex="-1" aria-labelledby="results">
         <div class="paperHead">
-          <nav aria-label="Research results">
-            <button data-panel="patches" aria-pressed="true">Patches</button
-            ><button data-panel="sampling" aria-pressed="false">Sampling</button
-            ><button data-panel="slides" aria-pressed="false">Slides</button>
-          </nav>
-          <a href="#game">↑ Play</a>
+          <strong>Computational pathology</strong><span>Research report</span
+          ><a href="#game">↑ Game</a>
         </div>
-        <section id="patches" class="dataView">
-          <h2 id="results">Tumor classification</h2>
-          <p class="intro">2,048 PatchCamelyon crops · 11 nearest neighbors</p>
-          <div class="finding">
-            <div><strong>91.75%</strong><span>Balanced accuracy</span></div>
-            <div><strong>880 / 1,024</strong><span>Positives found</span></div>
-            <div>
-              <strong>999 / 1,024</strong><span>Negatives correct</span>
-            </div>
+        <h2 id="results">Detecting breast cancer metastases in lymph nodes</h2>
+        <p class="abstract">
+          EmbeddingGemma Biomed encoded each patch. The 11 nearest examples in
+          Qdrant voted on its label. <b>1,879 of 2,048 correct.</b>
+        </p>
+        <section class="paperSection" id="patches">
+          <div class="figLabel">
+            Fig. 1 <span>PatchCamelyon · 2,048 test patches</span>
           </div>
-          <div class="reviewer">
-            <div
-              id="voteFilters"
-              role="group"
-              aria-label="Review a test example"
-            >
-              <button data-outcome="tp">True positive</button
-              ><button data-outcome="fn">Missed tumor</button
-              ><button data-outcome="fp">False alarm</button
-              ><button data-outcome="tn">True negative</button>
-            </div>
-            <div class="voting">
-              <div id="queryPatch"></div>
-              <div class="retrievalArrow">→</div>
-              <div id="matches"></div>
-            </div>
-            <div id="voteResult" aria-live="polite"></div>
+          <h3>Balanced accuracy by method</h3>
+          <div id="comparison"></div>
+          <div class="caption">
+            Points show estimates. Lines show 95% bootstrap intervals.
           </div>
-          <details class="extended">
-            <summary>How the vote works</summary>
+          <p class="takeaway" id="paired"></p>
+          <details>
+            <summary>Methods and published benchmark</summary>
             <p>
-              EmbeddingGemma Biomed encodes each 96 × 96 crop. Qdrant finds the
-              11 closest training patches. A majority vote predicts whether the
-              boxed center contains tumor cells. Red edges mark tumor examples
-              and blue edges mark negatives. Each case is the first test example
-              of its outcome.
+              We sampled 4,096 training, 1,024 validation and 2,048 test
+              patches, evenly split by label. The label describes the central 32
+              × 32 pixels of a 96 × 96 crop. Four methods used the same frozen
+              768-dimensional embeddings. The color baseline used 16 histogram
+              bins per RGB channel with logistic regression.
             </p>
-            <div class="probeGrid">
-              <div id="patchPreview"></div>
-              <div id="probeMetrics"></div>
-            </div>
-            <p id="probeNote"></p>
+            <p>
+              Validation selected the number of neighbors and logistic
+              regression regularization. We used cosine similarity for retrieval
+              and nearest class mean. We added the single-neighbor, class-mean
+              and color comparisons after the initial experiment.
+            </p>
+            <p>
+              We resampled both classes separately 5,000 times, pairing
+              predictions across methods. Intervals assume independent patches
+              and exclude variation from training and source-slide clustering.
+            </p>
+            <p>
+              <a
+                href="https://huggingface.co/google/embeddinggemma-biomed#benchmark-results"
+                >Google reports 90.89%</a
+              >
+              for a separate PatchCamelyon linear probe. Different samples
+              prevent a direct ranking.
+            </p>
           </details>
         </section>
-        <section id="sampling" class="dataView" hidden>
-          <h2 id="coverage">Did we sample the tumor?</h2>
+        <section class="paperSection" id="review">
+          <div class="figLabel">Fig. 2 <span>Paired error analysis</span></div>
+          <h3>Where the two methods disagreed</h3>
+          <div class="pairbar">
+            <span>24 correct by retrieval</span><span>23 by linear model</span>
+          </div>
+          <div class="caseNav">
+            <button id="previousPatch" aria-label="Previous disagreement">
+              ←</button
+            ><b id="patchID"></b
+            ><button id="nextPatch" aria-label="Next disagreement">→</button>
+          </div>
+          <div class="voting">
+            <div id="queryPatch"></div>
+            <div class="retrievalArrow">→</div>
+            <div id="matches"></div>
+          </div>
+          <div class="calls" id="calls" aria-live="polite"></div>
+          <div class="caption">
+            Boxed center determines the test label. Neighbor labels
+            <span class="posKey">Tumor</span>
+            <span class="negKey">Negative</span>
+          </div>
+        </section>
+        <section id="sampling" class="paperSection">
+          <div class="figLabel">
+            Fig. 3 <span>CAMELYON17 · 50 annotated slides</span>
+          </div>
+          <h3 id="coverage">Sampling can miss the tumor</h3>
           <article class="inspector">
             <div class="sampleMap">
               <div class="tissue">
@@ -196,70 +222,94 @@
               ></label>
               <input id="budget" type="range" min="1" max="24" value="6" />
               <div class="axis"><span>1</span><span>24</span></div>
-              <button id="showMiss">Inspect a missed region ↗</button>
+              <button id="showMiss">View a missed region →</button>
             </div>
           </article>
-          <details>
-            <summary>Sampling method</summary>
-            <p>
-              One dot per annotated slide. Coverage requires at least one
-              sampled pixel inside the tumor outline. At 24 fields, 42 of 50
-              slides had overlap. The classifier flagged 15 of those 42 at its
-              default cutoff.
-            </p>
-          </details>
+          <p class="takeaway">
+            24 fields reached tumors on <b>42 of 50</b> slides. The classifier
+            flagged <b>15 of those 42</b>.
+          </p>
         </section>
-        <section id="slides" class="dataView" hidden>
-          <h2>500 lymph node slides</h2>
-          <div class="switch" id="editions" aria-label="Benchmark">
-            <button id="higher" aria-pressed="true">24 fields · 1/16</button
-            ><button id="lower" aria-pressed="false">6 views · 1/64</button>
+        <section id="slides" class="paperSection">
+          <div class="figLabel">
+            Fig. 4 <span>CAMELYON17 · 500 slides · 5 centers</span>
           </div>
-          <div class="numbers" aria-live="polite">
+          <h3>Slide classification across centers</h3>
+          <p class="abstract">
+            24 fields per slide · held-out centers<br /><b>77 of 182</b>
+            positive slides detected (42.3%).
+          </p>
+          <div class="labgrid">
             <div>
-              Sensitivity<strong id="sensitivity">…</strong
-              ><span id="pos"></span>
+              <div id="roc"></div>
+              <div class="chartKey">24 fields <span>6 views</span></div>
             </div>
             <div>
-              Specificity<strong id="specificity">…</strong
-              ><span id="neg"></span>
-            </div>
-            <div>
-              Overall accuracy<strong id="accuracy">…</strong
-              ><span id="correct"></span>
+              <div id="metrics"></div>
+              <p id="change"></p>
             </div>
           </div>
-          <article id="study">
-            <div class="maptitle">
-              <h3>500 slides</h3>
-              <button id="default">Reset ↺</button>
-            </div>
-            <div id="dots" aria-hidden="true"></div>
-            <div id="counts"></div>
-            <div class="tune">
-              <div class="presets">
-                <button id="more">Find more tumors</button
-                ><button id="less">Fewer false alarms</button>
+          <p class="takeaway">
+            24 fields vs. 6 views at the default cutoff<br /><b
+              >106 fewer false alarms · 47 more misses</b
+            >
+          </p>
+          <details id="centersReport">
+            <summary>Performance by center</summary>
+            <div id="foldtable"></div>
+          </details>
+          <details id="sensitivityReport">
+            <summary>Threshold analysis and tumor size</summary>
+            <label class="mode"
+              >Slide input
+              <select id="editions">
+                <option value="high">24 fields · 1/16</option>
+                <option value="low">6 views · 1/64</option>
+              </select></label
+            >
+            <div class="numbers" aria-live="polite">
+              <div>
+                Sensitivity<strong id="sensitivity">…</strong
+                ><span id="pos"></span>
               </div>
-              <div id="trade" aria-live="polite"></div>
-              <label for="cut"
-                >Detection threshold <output for="cut" id="value"></output
-              ></label>
-              <input
-                type="range"
-                min="-8"
-                max="8"
-                step="0.1"
-                value="0"
-                id="cut"
-              />
-              <div class="axis">
-                <span>Flag more slides</span><span>Flag fewer slides</span>
+              <div>
+                Specificity<strong id="specificity">…</strong
+                ><span id="neg"></span>
+              </div>
+              <div>
+                Overall accuracy<strong id="accuracy">…</strong
+                ><span id="correct"></span>
               </div>
             </div>
-          </article>
-          <details>
-            <summary>By tumor size, center and resolution</summary>
+            <article id="study">
+              <div class="maptitle">
+                <h3>500 slides</h3>
+                <button id="default">Reset ↺</button>
+              </div>
+              <div id="dots" aria-hidden="true"></div>
+              <div id="counts"></div>
+              <div class="tune">
+                <div class="presets">
+                  <button id="more">Find more tumors</button
+                  ><button id="less">Fewer false alarms</button>
+                </div>
+                <div id="trade" aria-live="polite"></div>
+                <label for="cut"
+                  >Detection threshold <output for="cut" id="value"></output
+                ></label>
+                <input
+                  type="range"
+                  min="-8"
+                  max="8"
+                  step="0.1"
+                  value="0"
+                  id="cut"
+                />
+                <div class="axis">
+                  <span>Flag more slides</span><span>Flag fewer slides</span>
+                </div>
+              </div>
+            </article>
             <div class="quality">
               <div>
                 <h3>What did it miss?</h3>
@@ -279,30 +329,19 @@
                 </p>
               </div>
             </div>
-            <div class="analysis">
-              <div class="eyebrow">
-                <i></i> Cross-center evaluation · Default settings
-              </div>
-              <h3>Does more detail help?</h3>
-              <p>
-                At the default cutoff the higher-resolution run raised 106 fewer
-                false alarms, but missed 47 more positive slides. The interval
-                for the change in ROC AUC includes zero. The data do not
-                establish a gain in discrimination.
-              </p>
-              <div class="labgrid">
-                <div>
-                  <div id="roc"></div>
-                  <div class="chartKey">24 fields <span>6 views</span></div>
-                </div>
-                <div>
-                  <div id="metrics"></div>
-                  <p id="change"></p>
-                </div>
-              </div>
-              <div id="foldtable"></div>
-            </div>
           </details>
+        </section>
+        <section class="conclusion">
+          <h3>Implications</h3>
+          <p>
+            Retrieval lets researchers inspect each vote. Reliable slide
+            screening still needs denser sampling and validation on independent
+            slides.
+          </p>
+          <p class="caption">
+            Exploratory analysis. Google lists both datasets among its training
+            sources. No clinical validation.
+          </p>
         </section>
         <details id="methods">
           <summary>Methods &amp; data</summary>
@@ -332,7 +371,7 @@
             precision changed together.
           </p>
           <p>
-            Each classifier used frozen EmbeddingGemma Biomed vectors and
+            Each slide classifier used frozen EmbeddingGemma Biomed vectors and
             class-balanced logistic regression. We selected pooling and
             regularization by inner cross-validation on the four training
             centers. Qdrant ranked the fifth center’s slides by exact dot
@@ -396,7 +435,7 @@
             >Model ↗</a
           >
         </div>
-      </section>
+      </article>
     </main>
     <dialog id="info">
       <button class="close" aria-label="Close">×</button>

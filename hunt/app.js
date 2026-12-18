@@ -680,6 +680,7 @@ function advance() {
   }
 }
 function restart() {
+  window.scrollTo({ top: 0, behavior: "instant" });
   history = [];
   pointers.clear();
 
@@ -720,21 +721,13 @@ function finish() {
     (you === ai ? "Tie game" : you > ai ? "You win!" : "Qbot wins") +
     '</strong><button id="again">↻ Play again</button>';
   $("#again").onclick = restart;
+  const report = $("#stats");
+  report.focus({ preventScroll: true });
+  report.scrollIntoView({
+    behavior: reduced ? "instant" : "smooth",
+    block: "start",
+  });
 }
-function panel(id) {
-  document
-    .querySelectorAll(".dataView")
-    .forEach((el) => (el.hidden = el.id !== id));
-  document
-    .querySelectorAll("[data-panel]")
-    .forEach((el) => el.setAttribute("aria-pressed", el.dataset.panel === id));
-}
-document
-  .querySelectorAll("[data-panel]")
-  .forEach((el) => (el.onclick = () => panel(el.dataset.panel)));
-document
-  .querySelectorAll('a[href="#stats"]')
-  .forEach((el) => (el.onclick = () => panel("patches")));
 document
   .querySelectorAll(".close")
   .forEach((b) => (b.onclick = () => b.closest("dialog").close()));
@@ -744,19 +737,17 @@ await loadRound(0);
 
 async function results() {
   const files = await Promise.all(
-    ["hires", "detection", "evidence", "patch", "audit"].map(
+    ["hires", "detection", "evidence", "patch", "audit", "comparison"].map(
       (key) => bundle?.[key] ?? get("fields/" + key + ".json"),
     ),
   );
-  const [high, low, evidence, patch, audit] = files;
+  const [high, low, evidence, patch, audit, comparison] = files;
   function select(data) {
-    $("#higher").setAttribute("aria-pressed", data === high);
-    $("#lower").setAttribute("aria-pressed", data === low);
     $("#cut").value = 0;
     update(data);
   }
-  $("#higher").onclick = () => select(high);
-  $("#lower").onclick = () => select(low);
+  $("#editions").onchange = (e) =>
+    select(e.target.value === "high" ? high : low);
   const baseline = bundle?.baseline ?? (await get("fields/baseline.json"));
   const game = bundle?.bench ?? (await get("fields/bench.json"));
   const percent = (a, b) =>
@@ -870,14 +861,14 @@ async function results() {
       ". Labeling every slide negative would give 63.6% accuracy and miss all 182 positives.";
   }
   select(high);
-  lab(high, low, evidence, patch, percent);
+  lab(high, low, evidence, comparison, percent);
   $("#raw").onclick = () => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
       new Blob(
         [
           JSON.stringify(
-            { high, low, baseline, evidence, patch, audit },
+            { high, low, baseline, evidence, patch, audit, comparison },
             null,
             2,
           ),
@@ -998,52 +989,9 @@ sampling().catch(
   () => ($(".inspector").textContent = "Slide annotations unavailable."),
 );
 
-function lab(high, low, ev, patch, pct) {
-  function vote(key) {
-    const example = patch.examples[key];
-    const label = key === "fn" || key === "tp" ? "Tumor" : "Negative";
-    $("#queryPatch").innerHTML =
-      '<figure><div><img alt="Test patch" src="' +
-      src("vote-" + key + "-0") +
-      '"></div><figcaption>Label · ' +
-      label +
-      "</figcaption></figure>";
-    $("#matches").innerHTML = example.labels
-      .map(
-        (l, i) =>
-          '<img class="' +
-          (l ? "pos" : "neg") +
-          '" title="Cosine similarity ' +
-          example.similarity[i].toFixed(3) +
-          '" alt="Neighbor ' +
-          (i + 1) +
-          ", " +
-          (l ? "tumor" : "negative") +
-          '" src="' +
-          src("vote-" + key + "-" + (i + 1)) +
-          '">',
-      )
-      .join("");
-    $("#voteResult").innerHTML =
-      "<span>" +
-      example.votes +
-      '/11 tumor votes</span><b class="' +
-      (key.startsWith("t") ? "right" : "wrong") +
-      '">' +
-      (example.votes > 5 ? "Tumor" : "Negative") +
-      " " +
-      (key.startsWith("t") ? "✓" : "×") +
-      "</b>";
-    document
-      .querySelectorAll("#voteFilters button")
-      .forEach((el) =>
-        el.setAttribute("aria-pressed", el.dataset.outcome === key),
-      );
-  }
-  document
-    .querySelectorAll("#voteFilters button")
-    .forEach((el) => (el.onclick = () => vote(el.dataset.outcome)));
-  vote("tp");
+function lab(high, low, ev, comparison, pct) {
+  drawComparison(comparison);
+  reviewDisagreements(comparison.discordant);
   const score = (v) => v.toFixed(3);
   const ci = (a) => a.map(score).join("–");
   const table = (cols, rows) =>
@@ -1103,34 +1051,90 @@ function lab(high, low, ev, patch, pct) {
       score(low.folds[i].auc),
     ]),
   );
-  $("#probeMetrics").innerHTML = table(
-    ["Method", "Balanced accuracy"],
-    [
-      ["Linear classifier", (100 * patch.probe.balanced).toFixed(2) + "%"],
-      [
-        "Qdrant · " + patch.k + " neighbors",
-        (100 * patch.neighbors.balanced).toFixed(2) + "%",
-      ],
-      [
-        '<a href="https://huggingface.co/google/embeddinggemma-biomed#benchmark-results">Google’s reported result ↗</a>',
-        "90.89%",
-      ],
-    ],
-  );
-  $("#probeNote").textContent =
-    "Our sample used " +
-    patch.train.toLocaleString("en-US") +
-    " training patches, 1,024 for validation, and 2,048 for testing. The two methods differed by one correct prediction. Google reports a separate linear probe benchmark. These numbers cannot be used as whole-slide accuracy.";
-  $("#patchPreview").innerHTML = ["Negative", "Positive"]
-    .map(
-      (name, i) =>
-        '<figure><div><img loading="lazy" alt="' +
-        name +
-        ' PCam patch" src="' +
-        src("pcam" + i) +
-        '"></div><figcaption>' +
-        name +
-        "</figcaption></figure>",
-    )
-    .join("");
+}
+
+function drawComparison(data) {
+  const scale = (v) => (100 * (v - 0.75)) / 0.2;
+  const fmt = (v) => (v * 100).toFixed(2);
+  const methods = [...data.methods].sort((a, b) => b.accuracy - a.accuracy);
+  $("#comparison").innerHTML =
+    methods
+      .map((m) => {
+        const [lo, hi] = m.ci;
+        return (
+          '<div class="estimate"><span>' +
+          m.name +
+          '</span><div class="track" aria-hidden="true"><i style="left:' +
+          scale(lo) +
+          "%;width:" +
+          (scale(hi) - scale(lo)) +
+          '%"></i><b style="left:' +
+          scale(m.accuracy) +
+          '%"></b></div><strong>' +
+          fmt(m.accuracy) +
+          "%</strong><small>" +
+          fmt(lo) +
+          "–" +
+          fmt(hi) +
+          "</small></div>"
+        );
+      })
+      .join("") +
+    '<div class="estimate axisRow"><span></span><div><i>75%</i><i>80%</i><i>85%</i><i>90%</i><i>95%</i></div><span></span><small>95% CI</small></div>';
+  $("#paired").innerHTML =
+    "Retrieval vs. linear classifier<br><b>1 more correct prediction</b> · +0.05 pp (95% CI " +
+    fmt(data.delta[0]).replace("-", "−") +
+    " to +" +
+    fmt(data.delta[1]) +
+    "). No clear advantage.";
+}
+function reviewDisagreements(cases) {
+  let at = 0;
+  const label = (y) => (y ? "Tumor" : "Negative");
+  function show() {
+    const r = cases[at];
+    const tile = (i, y) =>
+      '<span role="img" aria-label="' +
+      (i ? "Neighbor " + i : "Test patch") +
+      ", " +
+      label(y) +
+      '" class="stain ' +
+      (y ? "pos" : "neg") +
+      '" style="background-image:url(' +
+      src("discord-" + r.index) +
+      ");background-position:" +
+      (100 * i) / 11 +
+      '% 0"></span>';
+    $("#patchID").textContent = "Case " + (at + 1) + " / " + cases.length;
+    $("#queryPatch").innerHTML =
+      "<figure><div>" +
+      tile(0, r.label) +
+      "</div><figcaption>Test patch</figcaption></figure>";
+    $("#matches").innerHTML = r.labels.map((y, i) => tile(i + 1, y)).join("");
+    $("#calls").innerHTML = [
+      ["Dataset label", label(r.label)],
+      ["Retrieval · " + r.votes + "/11 tumor", label(r.votes > 5)],
+      ["Linear classifier", label(r.linear)],
+    ]
+      .map(
+        ([name, res]) =>
+          "<div>" +
+          name +
+          '<b class="' +
+          (res === label(r.label) ? "" : "error") +
+          '">' +
+          res +
+          "</b></div>",
+      )
+      .join("");
+  }
+  $("#previousPatch").onclick = () => {
+    at = (at + cases.length - 1) % cases.length;
+    show();
+  };
+  $("#nextPatch").onclick = () => {
+    at = (at + 1) % cases.length;
+    show();
+  };
+  show();
 }

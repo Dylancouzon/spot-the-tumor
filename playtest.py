@@ -33,34 +33,34 @@ with sync_playwright() as p:
         page.click("#resume")
         assert (
             page.locator(
-                'footer a[href="https://github.com/Dylancouzon/spot-the-tumor"]'
+                'header a[href="https://github.com/Dylancouzon/spot-the-tumor"]'
             ).count()
             == 1
         )
         assert (
             page.locator(
-                'footer a[href="https://huggingface.co/google/embeddinggemma-biomed"]'
+                'header a[href="https://huggingface.co/google/embeddinggemma-biomed"]'
             ).count()
             == 1
         )
         assert page.locator(".ref,#end,#save,#share").count() == 0
         page.click(".proof")
+        page.click("#sensitivityReport summary")
         expect(page.locator("#dots i")).to_have_count(500)
         expect(page.locator("#accuracy")).to_have_text("73.2%")
-        expect(page.locator("#matches img")).to_have_count(11)
-        for tag in ["fn", "fp", "tn", "tp"]:
-            page.click(f"[data-outcome={tag}]")
-            expect(page.locator(f"[data-outcome={tag}]")).to_have_attribute(
-                "aria-pressed", "true"
-            )
-        page.click("[data-panel=sampling]")
+        expect(page.locator(".estimate .track")).to_have_count(5)
+        expect(page.locator("#matches .stain")).to_have_count(11)
+        assert page.locator("[data-panel]").count() == 0
+        for case in range(47):
+            expect(page.locator("#patchID")).to_have_text(f"Case {case + 1} / 47")
+            page.locator("#nextPatch").evaluate("(el)=>el.click()")
+        expect(page.locator("#patchID")).to_have_text("Case 1 / 47")
         page.focus("#budget")
         page.keyboard.press("End")
         expect(page.locator("#reached")).to_have_text("42")
         page.click("#showMiss")
         expect(page.locator("#overlap")).to_have_text("Tumor missed")
-        page.click("[data-panel=slides]")
-        page.click("#lower")
+        page.select_option("#editions", "low")
         expect(page.locator("#accuracy")).to_have_text("61.4%")
         expect(page.locator("#dots .tp")).to_have_count(124)
         page.click("#more")
@@ -106,7 +106,7 @@ with sync_playwright() as p:
                 page.screenshot(path=f"/tmp/g-{w}.jpg", full_page=True)
         if edition == "live":
             for panel in ["patches", "sampling", "slides"]:
-                page.click("[data-panel=" + panel + "]")
+                page.locator("#" + panel).scroll_into_view_if_needed()
                 expect(page.locator("#" + panel)).to_be_visible()
                 assert page.evaluate("document.body.scrollWidth<=innerWidth")
             page.click(".paperHead a")
@@ -147,6 +147,10 @@ with sync_playwright() as p:
                     f"Round 0{i + 2} / 04", timeout=7000
                 )
         expect(page.locator("#again")).to_be_visible(timeout=3000)
+        page.wait_for_function(
+            "Math.abs(document.querySelector('#stats').getBoundingClientRect().top)<3",
+            timeout=3000,
+        )
         expect(page.locator("#ai")).to_have_text("3")
         print(edition, page.evaluate("window.tapTimes"), flush=True)
         page.click("#again")
@@ -168,4 +172,12 @@ with sync_playwright() as p:
     page.wait_for_timeout(120)
     print("mobile frame", page.evaluate("window.delay"))
     expect(page.locator("#stamp")).to_have_text("Round 02 / 04", timeout=6500)
+    for i in range(2, 5):
+        expect(page.locator("#stamp")).to_have_text(f"Round 0{i} / 04", timeout=5000)
+        expect(page.locator("#hint")).to_have_text("Tap the tumor")
+        page.tap("#slide")
+    page.wait_for_function(
+        "Math.abs(document.querySelector('#stats').getBoundingClientRect().top)<3",
+        timeout=5000,
+    )
     b.close()
