@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Spot the tumor · You vs. Qbot</title>
+    <meta
+      name="description"
+      content="Spot the tumor on four real slides. See how EmbeddingGemma Biomed and Qdrant classified 1,879 of 2,048 PatchCamelyon crops correctly."
+    />
+    <link rel="icon" href="qdrant.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="game">
+      <header>
+        <strong><img alt="" width="25" src="qdrant.svg" />Qdrant</strong
+        ><span>×</span
+        ><a
+          class="hf"
+          href="https://huggingface.co/google/embeddinggemma-biomed"
+          target="_blank"
+          rel="noopener"
+          title="View the model on Hugging Face"
+          >EmbeddingGemma Biomed ↗</a
+        ><button id="sound" aria-label="Mute sound" title="Mute sound">
+          <svg
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <path d="M3 9h4l5-5v16l-5-5H3z" />
+            <path class="on" d="M16 8a6 6 0 010 8M19 4a11 11 0 010 16" />
+            <path class="off" d="M16 9l6 6m0-6l-6 6" />
+          </svg></button
+        ><button id="rules" aria-label="How to play"><b>?</b></button>
+      </header>
+      <a
+        class="proof"
+        href="#stats"
+        aria-label="Explore the patch classification results"
+      >
+        <span class="dial"><b>91.75%</b></span>
+        <span class="metric"
+          ><strong>Patch classification</strong>1,879 of 2,048 correct</span
+        >
+        <span class="proofLink">See results <span>↓</span></span>
+      </a>
+      <div class="hero">
+        <div>
+          <h1>Spot the tumor<span>.</span></h1>
+        </div>
+        <div class="mascot">
+          <div class="orbit"></div>
+          <img id="bot" alt="Qbot, your AI opponent" />
+        </div>
+        <div id="score">
+          <div class="human">YOU <b id="you">0</b></div>
+          <em>VS</em>
+          <div class="bot"><b id="ai">0</b> QBOT</div>
+        </div>
+      </div>
+      <div class="layout">
+        <div class="workspace">
+          <div class="map">
+            <canvas
+              id="slide"
+              aria-label="Lymph node slide. Tap to submit, or use arrow keys and Enter."
+              tabindex="0"
+            ></canvas>
+            <div class="stamp" id="stamp"></div>
+            <div class="zoom">
+              <button id="out" aria-label="Zoom out">−</button
+              ><button id="reset" aria-label="Fit slide">1×</button
+              ><button id="in" aria-label="Zoom in">+</button>
+            </div>
+            <div id="hint">Tap the tumor</div>
+          </div>
+        </div>
+        <aside>
+          <div class="step">
+            <span id="round"></span>
+            <div id="progress"></div>
+          </div>
+          <div id="copy" aria-live="polite"></div>
+
+          <div id="controls">
+            <div class="clockline"></div>
+            <button id="pause" hidden aria-label="Pause"></button>
+          </div>
+        </aside>
+      </div>
+      <footer>
+        <a
+          href="https://github.com/Dylancouzon/spot-the-tumor"
+          target="_blank"
+          rel="noopener"
+          >GitHub ↗</a
+        ><a
+          href="https://huggingface.co/google/embeddinggemma-biomed"
+          target="_blank"
+          rel="noopener"
+          >Hugging Face ↗</a
+        ><button id="restart" aria-label="Restart game">↻ Restart</button>
+      </footer>
+      <section id="stats" aria-label="Research results">
+        <div class="paperHead">
+          <nav aria-label="Research results">
+            <button data-panel="patches" aria-pressed="true">Patches</button
+            ><button data-panel="sampling" aria-pressed="false">Sampling</button
+            ><button data-panel="slides" aria-pressed="false">Slides</button>
+          </nav>
+          <a href="#game">↑ Play</a>
+        </div>
+        <section id="patches" class="dataView">
+          <h2 id="results">Tumor classification</h2>
+          <p class="intro">2,048 PatchCamelyon crops · 11 nearest neighbors</p>
+          <div class="finding">
+            <div><strong>91.75%</strong><span>Balanced accuracy</span></div>
+            <div><strong>880 / 1,024</strong><span>Positives found</span></div>
+            <div>
+              <strong>999 / 1,024</strong><span>Negatives correct</span>
+            </div>
+          </div>
+          <div class="reviewer">
+            <div
+              id="voteFilters"
+              role="group"
+              aria-label="Review a test example"
+            >
+              <button data-outcome="tp">True positive</button
+              ><button data-outcome="fn">Missed tumor</button
+              ><button data-outcome="fp">False alarm</button
+              ><button data-outcome="tn">True negative</button>
+            </div>
+            <div class="voting">
+              <div id="queryPatch"></div>
+              <div class="retrievalArrow">→</div>
+              <div id="matches"></div>
+            </div>
+            <div id="voteResult" aria-live="polite"></div>
+          </div>
+          <details class="extended">
+            <summary>How the vote works</summary>
+            <p>
+              EmbeddingGemma Biomed encodes each 96 × 96 crop. Qdrant finds the
+              11 closest training patches. A majority vote predicts whether the
+              boxed center contains tumor cells. Red edges mark tumor examples
+              and blue edges mark negatives. Each case is the first test example
+              of its outcome.
+            </p>
+            <div class="probeGrid">
+              <div id="patchPreview"></div>
+              <div id="probeMetrics"></div>
+            </div>
+            <p id="probeNote"></p>
+          </details>
+        </section>
+        <section id="sampling" class="dataView" hidden>
+          <h2 id="coverage">Did we sample the tumor?</h2>
+          <article class="inspector">
+            <div class="sampleMap">
+              <div class="tissue">
+                <img
+                  alt="Lymph node tissue from CAMELYON17"
+                  id="specimen"
+                /><svg
+                  id="layer"
+                  role="img"
+                  aria-label="Sampled fields and tumor annotation"
+                ></svg>
+              </div>
+              <div class="auditNav">
+                <button id="prevCase" aria-label="Previous slide">←</button
+                ><span id="case"></span
+                ><button id="nextCase" aria-label="Next slide">→</button>
+              </div>
+              <div id="overlap"></div>
+            </div>
+            <div class="sampling">
+              <div class="keys">
+                <span>Sampled field</span><span>Tumor outline</span>
+              </div>
+              <div class="bigHit"><strong id="reached"></strong> / 50</div>
+              <p>Slides with tumor tissue sampled</p>
+              <div id="sampleDots" aria-hidden="true"></div>
+              <label for="budget"
+                >Fields per slide <output id="budgetValue"></output
+              ></label>
+              <input id="budget" type="range" min="1" max="24" value="6" />
+              <div class="axis"><span>1</span><span>24</span></div>
+              <button id="showMiss">Inspect a missed region ↗</button>
+            </div>
+          </article>
+          <details>
+            <summary>Sampling method</summary>
+            <p>
+              One dot per annotated slide. Coverage requires at least one
+              sampled pixel inside the tumor outline. At 24 fields, 42 of 50
+              slides had overlap. The classifier flagged 15 of those 42 at its
+              default cutoff.
+            </p>
+          </details>
+        </section>
+        <section id="slides" class="dataView" hidden>
+          <h2>500 lymph node slides</h2>
+          <div class="switch" id="editions" aria-label="Benchmark">
+            <button id="higher" aria-pressed="true">24 fields · 1/16</button
+            ><button id="lower" aria-pressed="false">6 views · 1/64</button>
+          </div>
+          <div class="numbers" aria-live="polite">
+            <div>
+              Sensitivity<strong id="sensitivity">…</strong
+              ><span id="pos"></span>
+            </div>
+            <div>
+              Specificity<strong id="specificity">…</strong
+              ><span id="neg"></span>
+            </div>
+            <div>
+              Overall accuracy<strong id="accuracy">…</strong
+              ><span id="correct"></span>
+            </div>
+          </div>
+          <article id="study">
+            <div class="maptitle">
+              <h3>500 slides</h3>
+              <button id="default">Reset ↺</button>
+            </div>
+            <div id="dots" aria-hidden="true"></div>
+            <div id="counts"></div>
+            <div class="tune">
+              <div class="presets">
+                <button id="more">Find more tumors</button
+                ><button id="less">Fewer false alarms</button>
+              </div>
+              <div id="trade" aria-live="polite"></div>
+              <label for="cut"
+                >Detection threshold <output for="cut" id="value"></output
+              ></label>
+              <input
+                type="range"
+                min="-8"
+                max="8"
+                step="0.1"
+                value="0"
+                id="cut"
+              />
+              <div class="axis">
+                <span>Flag more slides</span><span>Flag fewer slides</span>
+              </div>
+            </div>
+          </article>
+          <details>
+            <summary>By tumor size, center and resolution</summary>
+            <div class="quality">
+              <div>
+                <h3>What did it miss?</h3>
+                <p>Share of positive slides flagged by deposit size.</p>
+                <div id="sizes"></div>
+              </div>
+              <div>
+                <h3>How fast was the search?</h3>
+                <p>
+                  Qdrant ranked 100 pre-encoded slides from one center per
+                  query.
+                </p>
+                <div id="timing"></div>
+                <p id="speednote">
+                  100 local queries. Excludes slide preparation, model training,
+                  and embedding time.
+                </p>
+              </div>
+            </div>
+            <div class="analysis">
+              <div class="eyebrow">
+                <i></i> Cross-center evaluation · Default settings
+              </div>
+              <h3>Does more detail help?</h3>
+              <p>
+                At the default cutoff the higher-resolution run raised 106 fewer
+                false alarms, but missed 47 more positive slides. The interval
+                for the change in ROC AUC includes zero. The data do not
+                establish a gain in discrimination.
+              </p>
+              <div class="labgrid">
+                <div>
+                  <div id="roc"></div>
+                  <div class="chartKey">24 fields <span>6 views</span></div>
+                </div>
+                <div>
+                  <div id="metrics"></div>
+                  <p id="change"></p>
+                </div>
+              </div>
+              <div id="foldtable"></div>
+            </div>
+          </details>
+        </section>
+        <details id="methods">
+          <summary>Methods &amp; data</summary>
+          <p>
+            We used all 500 publicly labeled CAMELYON17 training slides. The 182
+            positives include isolated tumor cells and micro- and
+            macrometastases. The other 318 nodes were labeled negative. A
+            negative node does not tell us whether the person had cancer.
+          </p>
+          <p>
+            These are slide-level results. The challenge created
+            <a href="https://camelyon17.grand-challenge.org/Evaluation/"
+              >artificial patient groups</a
+            >. Google lists CAMELYON16/17 in
+            <a href="https://huggingface.co/google/embeddinggemma-biomed"
+              >EmbeddingGemma Biomed’s training sources</a
+            >. This is an exploratory benchmark on downsampled images. It cannot
+            establish clinical performance.
+          </p>
+          <p>
+            We compared six resized views from a 1/64 thumbnail with 24
+            nonoverlapping 384 × 384 fields at 1/16 resolution. The sampler
+            spread fields across stained tissue without consulting tumor
+            outlines. The coverage slider shows the first 1–24 of these fields
+            on the 50 slides with outlines. The six-view classifier used a
+            different grid. Resolution, coverage, field count, and numerical
+            precision changed together.
+          </p>
+          <p>
+            Each classifier used frozen EmbeddingGemma Biomed vectors and
+            class-balanced logistic regression. We selected pooling and
+            regularization by inner cross-validation on the four training
+            centers. Qdrant ranked the fifth center’s slides by exact dot
+            product with the fitted weights. The intercept sets the default
+            cutoff. The scores are uncalibrated. Changing the slider does not
+            retrain the classifier.
+          </p>
+          <p>
+            Intervals are 95% percentiles from 2,000 paired slide resamples
+            within center and label, with models held fixed. They do not capture
+            training variability or performance at a new center. The comparison
+            is exploratory because we reused this cohort during development.
+          </p>
+          <p>
+            PatchCamelyon uses a seeded, balanced sample from the first shard of
+            each
+            <a href="https://huggingface.co/datasets/1aurent/PatchCamelyon"
+              >published split</a
+            >. We selected classifier regularization and the Qdrant neighbor
+            count on validation data. Google lists PCam among its training
+            sources. This subset is not a replication of Google’s evaluation.
+          </p>
+          <p id="summary"></p>
+          <p>
+            Our first run combined mean and maximum features. It found 75
+            positives and raised 103 false alarms. We then tested the model
+            selection procedure on the same cohort. The change in results needs
+            confirmation on new data.
+          </p>
+
+          <p>
+            Slides and labels from
+            <a href="https://camelyon17.grand-challenge.org/Data/"
+              >CAMELYON17</a
+            >
+            · Radboud University Medical Center · CC0.
+          </p>
+          <button id="raw">Download predictions and metrics ↓</button>
+        </details>
+        <details id="gameNotes">
+          <summary>Game scoring</summary>
+          <p>
+            The game asks where the tumor is on four selected positive slides.
+            The study asks whether tumor cells are present. The two tasks use
+            different scoring methods.
+          </p>
+          <p id="gameMetrics"></p>
+          <button id="method">See Qbot’s method ↗</button>
+        </details>
+        <div class="studyLinks">
+          <small class="disclosure">Research use only</small
+          ><a
+            href="https://github.com/Dylancouzon/spot-the-tumor"
+            target="_blank"
+            rel="noopener"
+            >Code ↗</a
+          ><a
+            href="https://huggingface.co/google/embeddinggemma-biomed"
+            target="_blank"
+            rel="noopener"
+            >Model ↗</a
+          >
+        </div>
+      </section>
+    </main>
+    <dialog id="info">
+      <button class="close" aria-label="Close">×</button>
+      <div id="help"></div>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
